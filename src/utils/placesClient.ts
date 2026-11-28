@@ -1,22 +1,32 @@
 import { computeDistanceKm } from '../hooks/useUserLocation';
 import type { Coordinates, PlaceResultItem } from '../types';
 
-interface RawGooglePlace {
-  id?: string;
-  displayName?: { text?: string };
-  formattedAddress?: string;
-  shortFormattedAddress?: string;
-  location?: { latitude?: number; longitude?: number };
-  nationalPhoneNumber?: string;
-  internationalPhoneNumber?: string;
-  currentOpeningHours?: { openNow?: boolean; weekdayDescriptions?: string[] };
-  rating?: number;
-  userRatingCount?: number;
-  googleMapsUri?: string;
-  googleMapsLinks?: { directionsUri?: string; placeUri?: string };
-  primaryType?: string;
-  accessibilityOptions?: { wheelchairAccessibleEntrance?: boolean };
-  restroom?: boolean;
+interface OSMElement {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+async function getAreaCoordinates(area: string) {
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', area);
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('countrycodes', 'bd');
+  url.searchParams.set('limit', '1');
+
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Area search failed.');
+
+  const results = await response.json();
+  if (!results.length) throw new Error('Area not found. Try another area name.');
+
+  return {
+    lat: Number(results[0].lat),
+    lng: Number(results[0].lon),
+  };
 }
 
 export async function searchBangladeshPlaces(params: {
@@ -28,86 +38,101 @@ export async function searchBangladeshPlaces(params: {
   openNow?: boolean;
 }): Promise<{ places: PlaceResultItem[]; error?: string; quotaExceeded?: boolean }> {
   try {
-    const res = await fetch('/api/places/search', {
+    let coords = params.coords;
+
+    if (params.mode === 'text') {
+      const area = (params.textQuery || '')
+        .replace(/pharmacy medical store in/i, '')
+        .replace(/pharmacy in/i, '')
+        .replace(/drugstore in/i, '')
+        .trim();
+
+      if (!area) {
+        return { places: [], error: 'Please enter an area name.' };
+      }
+
+      coords = await getAreaCoordinates(area);
+    }
+
+    if (!coords) {
+      return { places: [], error: 'Please allow location access.' };
+    }
+
+    const radius = params.radiusMeters ?? 4500;
+    const { lat, lng } = coords;
+
+    const query = `
+      [out:json][timeout:25];
+      (
+        nwr(around:${radius},${lat},${lng})["amenity"="pharmacy"];
+        nwr(around:${radius},${lat},${lng})["healthcare"="pharmacy"];
+        nwr(around:${radius},${lat},${lng})["shop"="chemist"];
+      );
+      out center tags;
+    `;
+
+    const response = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        mode: params.mode,
-        textQuery: params.textQuery,
-        includedTypes: params.includedTypes,
-        lat: params.coords?.lat,
-        lng: params.coords?.lng,
-        radiusMeters: params.radiusMeters ?? 4500,
-        openNow: params.openNow,
-      }),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ data: query }),
     });
 
-    const payload = (await res.json()) as {
-      places?: RawGooglePlace[];
-      error?: string;
-      quotaExceeded?: boolean;
-    };
-
-    if (res.status === 429 || payload.quotaExceeded) {
-      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-      return {
-        places: [],
-        error: payload.error || 'Google Maps Platform quota reached.',
-        quotaExceeded: true,
-      };
+    if (!response.ok) {
+      throw new Error('Map search is busy. Please try again shortly.');
     }
 
-    if (!res.ok) {
-      return {
-        places: [],
-        error: payload.error || `Unable to search places (${res.status}).`,
-      };
-    }
+    const data = await response.json();
+    const elements: OSMElement[] = data.elements || [];
 
-    const mapped: PlaceResultItem[] = (payload.places ?? [])
-      .filter((p) => p.location?.latitude !== undefined && p.location?.longitude !== undefined)
-      .map((p, idx) => {
-        const lat = p.location!.latitude!;
-        const lng = p.location!.longitude!;
-        const distanceKm = params.coords
-          ? computeDistanceKm(params.coords, { lat, lng })
-          : undefined;
+    const places = elements.map((item, index) => {
+      const itemLat = item.lat ?? item.center?.lat;
+      const itemLng = item.lon ?? item.center?.lon;
 
-        const name = p.displayName?.text || 'Listed Facility';
-        const directionsUri =
-          p.googleMapsLinks?.directionsUri ||
-          `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+      if (itemLat === undefined || itemLng === undefined) return null;
 
-        return {
-          id: p.id || `place-${idx}-${lat}`,
-          name,
-          address: p.formattedAddress || p.shortFormattedAddress || 'Bangladesh',
-          lat,
-          lng,
-          phone: p.nationalPhoneNumber || p.internationalPhoneNumber,
-          openNow: p.currentOpeningHours?.openNow,
-          openingHoursText: p.currentOpeningHours?.weekdayDescriptions,
-          rating: p.rating,
-          userRatingCount: p.userRatingCount,
-          googleMapsUri: p.googleMapsUri || p.googleMapsLinks?.placeUri,
-          directionsUri,
-          primaryType: p.primaryType,
-          hasRestroom: p.restroom,
-          wheelchairAccessible: p.accessibilityOptions?.wheelchairAccessibleEntrance,
-          distanceKm,
-          verificationType: 'live-google-places',
-        };
+      const tags = item.tags || {};
+      const name = tags.name || tags['name:en'] || 'Pharmacy';
+      const address = [
+        tags['addr:street'],
+        tags['addr:suburb'],
+        tags['addr:city'],
+      ].filter(Boolean).join(', ') || 'Bangladesh';
+
+      const distanceKm = computeDistanceKm(coords!, {
+        lat: itemLat,
+        lng: itemLng,
       });
 
-    if (params.coords) {
-      mapped.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
-    }
+      return {
+        id: `osm-${item.type}-${item.id || index}`,
+        name,
+        address,
+        lat: itemLat,
+        lng: itemLng,
+        phone: tags.phone || tags['contact:phone'],
+        openNow: undefined,
+        openingHoursText: tags.opening_hours
+          ? [tags.opening_hours]
+          : undefined,
+        rating: undefined,
+        userRatingCount: undefined,
+        googleMapsUri: `https://www.openstreetmap.org/?mlat=${itemLat}&mlon=${itemLng}`,
+        directionsUri: `https://www.openstreetmap.org/directions?to=${itemLat}%2C${itemLng}`,
+        primaryType: 'pharmacy',
+        hasRestroom: tags.restroom === 'yes',
+        wheelchairAccessible: tags.wheelchair === 'yes',
+        distanceKm,
+        verificationType: 'openstreetmap',
+      } as unknown as PlaceResultItem;
+    }).filter(Boolean) as PlaceResultItem[];
 
-    return { places: mapped };
-  } catch (err) {
+    places.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
+
+    return { places };
+  } catch (error) {
     return {
       places: [],
-      error: err instanceof Error ? err.message : 'Network error searching nearby places.',
+      error: error instanceof Error ? error.message : 'Unable to search pharmacies.',
     };
   }
 }
