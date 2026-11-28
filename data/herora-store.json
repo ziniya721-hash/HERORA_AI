@@ -1,0 +1,25 @@
+{
+  "customProducts": [],
+  "productOverrides": {},
+  "deletedProductIds": [],
+  "productImages": {},
+  "customCategories": [],
+  "customBrands": [],
+  "sellers": [],
+  "orders": [],
+  "inquiries": [],
+  "washroomReviews": [
+    {
+      "id": "seed-wash-1",
+      "placeId": "bashundhara-city-washroom-demo",
+      "placeName": "Bashundhara City Shopping Complex (Women Restrooms)",
+      "area": "Panthapath, Dhaka",
+      "cleanliness": 4,
+      "waterAvailable": true,
+      "sanitaryBinAvailable": true,
+      "womenFriendly": true,
+      "comment": "Sample community check: Dedicated ladies restrooms on upper shopping levels with running water. Verify current floor access on arrival.",
+      "verifiedAt": "2026-11-18"
+    }
+  ]
+}

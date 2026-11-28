@@ -1,0 +1,6 @@
+{
+  "name": "HERORA AI — Female Hygiene, Wellness & FemTech Ecosystem",
+  "description": "AI-powered female hygiene, menstrual intelligence, Bangladesh product discovery, pharmacy and washroom locator, healthcare directory, emergency support, and women-led business ecosystem.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

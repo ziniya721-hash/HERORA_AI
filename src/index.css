@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Hind Siliguri", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FCFBF9;
+    color: #1F1A24;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3D & Glassmorphism FemTech Design System */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.glass-card {
+  background: rgba(255, 253, 252, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 216, 235, 0.85);
+  box-shadow:
+    0 14px 36px -14px rgba(62, 39, 75, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.glass-lavender {
+  background: linear-gradient(135deg, rgba(246, 241, 250, 0.88), rgba(253, 244, 247, 0.82));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(216, 200, 229, 0.75);
+  box-shadow:
+    0 20px 44px -18px rgba(109, 76, 125, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.soft-neu {
+  background: #FAF8FC;
+  border: 1px solid #EAE2F0;
+  box-shadow:
+    8px 8px 20px rgba(62, 39, 75, 0.05),
+    -6px -6px 16px rgba(255, 255, 255, 0.9);
+}
+
+.card-3d-hover {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.25s ease;
+}
+
+.card-3d-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -16px rgba(62, 39, 75, 0.14);
+}
+
+.product-podium-bg {
+  background:
+    radial-gradient(ellipse 68% 22% at 50% 88%, rgba(109, 76, 125, 0.13) 0%, rgba(109, 76, 125, 0.03) 55%, transparent 100%),
+    linear-gradient(180deg, #FDFBFE 0%, #F7F2FA 100%);
+}
+
+@keyframes herora-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes herora-float-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, 8px, 0);
+  }
+}
+
+@keyframes herora-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes herora-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes herora-pulse-glow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.animate-herora-float {
+  animation: herora-float 7s ease-in-out infinite;
+}
+
+.animate-herora-float-alt {
+  animation: herora-float-alt 9s ease-in-out infinite;
+}
+
+.animate-herora-orbit {
+  animation: herora-orbit 32s linear infinite;
+}
+
+.animate-herora-orbit-reverse {
+  animation: herora-orbit-reverse 44s linear infinite;
+}
+
+.animate-herora-glow {
+  animation: herora-pulse-glow 6s ease-in-out infinite;
+}
+
+/* Disable continuous motion on small screens to protect battery & mobile responsiveness */
+@media (max-width: 767px) {
+  .animate-herora-float,
+  .animate-herora-float-alt,
+  .animate-herora-orbit,
+  .animate-herora-orbit-reverse,
+  .animate-herora-glow {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
